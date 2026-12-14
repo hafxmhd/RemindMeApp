@@ -1,137 +1,862 @@
-﻿<Window x:Class="RemindMeApp.MainWindow"
+<Window x:Class="RemindMeApp.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="RemindMe - Task Manager"
-        Height="720" Width="900"
-        MinHeight="650" MinWidth="750"
+        Title="RemindMe - Task Companion"
+        Height="670" Width="950"
+        MinHeight="570" MinWidth="820"
         WindowStartupLocation="CenterScreen"
-        Background="#F3F5FA">
+        Background="#0B0F19">
 
-    <Grid Margin="28">
+    <Window.Resources>
+        <!-- Reusable Field Label Style -->
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="Margin" Value="0,0,0,5"/>
+        </Style>
+
+        <!-- Inline Field Validation Message Style -->
+        <Style x:Key="FieldErrorText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="#F87171"/>
+            <Setter Property="Margin" Value="2,4,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+
+        <!-- Modern Dark Input TextBox Style -->
+        <Style x:Key="ModernTextBox" TargetType="TextBox">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Background" Value="#0F172A"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="CaretBrush" Value="#818CF8"/>
+            <Setter Property="BorderBrush" Value="#26334D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="border"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                SnapsToDevicePixels="True">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#3B4F75"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#818CF8"/>
+                                <Setter TargetName="border" Property="Background" Value="#070A12"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Error">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#EF4444"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Global ComboBox Style -->
+        <Style TargetType="ComboBox">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Background" Value="#0F172A"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#26334D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid x:Name="templateRoot" SnapsToDevicePixels="True">
+                            <ToggleButton x:Name="toggleButton"
+                                          Background="{TemplateBinding Background}"
+                                          BorderBrush="{TemplateBinding BorderBrush}"
+                                          BorderThickness="{TemplateBinding BorderThickness}"
+                                          Tag="{TemplateBinding Tag}"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press"
+                                          Focusable="False">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="ComboBorder"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                CornerRadius="7"
+                                                SnapsToDevicePixels="True">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="20"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path x:Name="Arrow"
+                                                      Grid.Column="1"
+                                                      Data="M 0,0 L 4,4 L 8,0"
+                                                      Stroke="#94A3B8"
+                                                      StrokeThickness="1.6"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      StrokeLineJoin="Round"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#3B4F75"/>
+                                                <Setter TargetName="Arrow" Property="Stroke" Value="#F8FAFC"/>
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#818CF8"/>
+                                                <Setter TargetName="ComboBorder" Property="Background" Value="#070A12"/>
+                                                <Setter TargetName="Arrow" Property="Stroke" Value="#818CF8"/>
+                                            </Trigger>
+                                            <Trigger Property="Tag" Value="Error">
+                                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#EF4444"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+
+                            <ContentPresenter x:Name="contentPresenter"
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                              ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                              Margin="9,0,22,0"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
+                                              SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+
+                            <Popup x:Name="PART_Popup"
+                                   AllowsTransparency="True"
+                                   IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                                   Placement="Bottom"
+                                   PopupAnimation="Slide"
+                                   Focusable="False">
+                                <Border x:Name="DropDownBorder"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Margin="0,3,0,0"
+                                        Background="#151D2E"
+                                        BorderBrush="#26334D"
+                                        BorderThickness="1"
+                                        CornerRadius="7"
+                                        Padding="0,3">
+                                    <ScrollViewer x:Name="DropDownScrollViewer"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  CanContentScroll="True"
+                                                  SnapsToDevicePixels="True">
+                                        <ItemsPresenter x:Name="ItemsPresenter"
+                                                        KeyboardNavigation.DirectionalNavigation="Contained"
+                                                        SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ComboBox Item Dark Style -->
+        <Style TargetType="ComboBoxItem">
+            <Setter Property="Background" Value="#151D2E"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBoxItem">
+                        <Border x:Name="ItemBorder"
+                                Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#25334D"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#4F46E5"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Time-part ComboBox Style -->
+        <Style x:Key="TimePart" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="MaxDropDownHeight" Value="240"/>
+        </Style>
+
+        <!-- Global DatePicker Dark Styling -->
+        <Style TargetType="DatePickerTextBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="CaretBrush" Value="#818CF8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="9,0,0,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DatePickerTextBox">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Focusable="False"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="Center"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="DatePicker">
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Background" Value="#0F172A"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="BorderBrush" Value="#26334D"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="IsTodayHighlighted" Value="True"/>
+            <Setter Property="SelectedDateFormat" Value="Short"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DatePicker">
+                        <Border x:Name="DateBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                Padding="8,0,4,0"
+                                SnapsToDevicePixels="True">
+                            <Grid x:Name="PART_Root"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+
+                                <DatePickerTextBox x:Name="PART_TextBox"
+                                                   Grid.Column="0"
+                                                   Focusable="{TemplateBinding Focusable}"
+                                                   HorizontalContentAlignment="Stretch"
+                                                   VerticalContentAlignment="Center"/>
+
+                                <Button x:Name="PART_Button"
+                                        Grid.Column="1"
+                                        Width="26"
+                                        Height="26"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Cursor="Hand"
+                                        Focusable="False"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="CalBtnBorder"
+                                                    Background="Transparent"
+                                                    CornerRadius="5">
+                                                <TextBlock Text="📅"
+                                                           FontSize="12"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="CalBtnBorder" Property="Background" Value="#1E293B"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Popup x:Name="PART_Popup"
+                                       AllowsTransparency="True"
+                                       Placement="Bottom"
+                                       PlacementTarget="{Binding ElementName=DateBorder}"
+                                       StaysOpen="False"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="DateBorder" Property="BorderBrush" Value="#3B4F75"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="DateBorder" Property="BorderBrush" Value="#818CF8"/>
+                                <Setter TargetName="DateBorder" Property="Background" Value="#070A12"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Error">
+                                <Setter TargetName="DateBorder" Property="BorderBrush" Value="#EF4444"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Primary Action Button (Save) -->
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#4F46E5"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="18,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#6366F1"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#3730A3"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Secondary Ghost Button (Clear) -->
+        <Style x:Key="SecondaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#1E293B"/>
+            <Setter Property="Foreground" Value="#CBD5E1"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#26334D"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#25334D"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#101726"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Danger Button (Delete) -->
+        <Style x:Key="DangerButton" TargetType="Button">
+            <Setter Property="Background" Value="#3B1818"/>
+            <Setter Property="Foreground" Value="#F87171"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Padding" Value="9,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="#5C2020"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="BtnBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#991B1B"/>
+                                <Setter Property="Foreground" Value="White"/>
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#B91C1C"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="BtnBorder" Property="Background" Value="#7F1D1D"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- GridViewColumnHeader Dark Style -->
+        <Style TargetType="GridViewColumnHeader">
+            <Setter Property="Background" Value="#101726"/>
+            <Setter Property="Foreground" Value="#94A3B8"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="BorderBrush" Value="#26334D"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        </Style>
+
+        <!-- ListViewItem Interactive Dark Style -->
+        <Style TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="4,5"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="BorderBrush" Value="#1A2436"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListViewItem">
+                        <Border x:Name="ItemBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}"
+                                CornerRadius="4"
+                                SnapsToDevicePixels="True">
+                            <GridViewRowPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#1E2A3E"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="#2B3854"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="20,14,20,14">
         <Grid.RowDefinitions>
+            <!-- Row 0: App Header -->
             <RowDefinition Height="Auto"/>
+            <!-- Row 1: Task Creation Form Card -->
             <RowDefinition Height="Auto"/>
+            <!-- Row 2: Saved Tasks List Card -->
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Header -->
-        <StackPanel Grid.Row="0" Margin="0,0,0,24">
-            <TextBlock Text="RemindMe"
-                       FontSize="30"
-                       FontWeight="Bold"
-                       Foreground="#252B40"/>
+        <!-- ══════════════════════════════════════════════
+             HEADER
+             ══════════════════════════════════════════════ -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="True">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- App Icon Badge -->
+                <Border Background="#4F46E5"
+                        CornerRadius="9"
+                        Width="34" Height="34"
+                        Margin="0,0,10,0">
+                    <Border.Effect>
+                        <DropShadowEffect Color="#4F46E5" BlurRadius="12" Opacity="0.45"/>
+                    </Border.Effect>
+                    <TextBlock Text="⏰"
+                               FontSize="16"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"/>
+                </Border>
 
-            <TextBlock Text="Your personal task companion"
-                       FontSize="14"
-                       Foreground="#788198"
-                       Margin="0,5,0,0"/>
-        </StackPanel>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="RemindMe"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#F8FAFC"/>
+                    <TextBlock Text="Personal reminder companion with animated character alerts"
+                               FontSize="12"
+                               Foreground="#94A3B8"/>
+                </StackPanel>
+            </StackPanel>
+        </DockPanel>
 
-        <!-- Task creation form -->
+        <!-- ══════════════════════════════════════════════
+             TASK CREATION FORM CARD
+             ══════════════════════════════════════════════ -->
         <Border Grid.Row="1"
-                Background="White"
-                CornerRadius="14"
-                Padding="24"
-                Margin="0,0,0,22">
+                Background="#151D2E"
+                CornerRadius="12"
+                BorderBrush="#26334D"
+                BorderThickness="1"
+                Padding="18,14"
+                Margin="0,0,0,12">
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" Direction="270" ShadowDepth="3" BlurRadius="14" Opacity="0.30"/>
+            </Border.Effect>
 
             <StackPanel>
-                <TextBlock Text="Create a new task"
-                           FontSize="20"
-                           FontWeight="SemiBold"
-                           Foreground="#252B40"
-                           Margin="0,0,0,18"/>
-
-                <TextBlock Text="Task title"
-                           FontWeight="SemiBold"
-                           Margin="0,0,0,6"/>
-
-                <TextBox x:Name="TaskTitleBox"
-                         Height="38"
-                         FontSize="14"
-                         Padding="8"
-                         Margin="0,0,0,14"/>
-
-                <TextBlock Text="Description (optional)"
-                           FontWeight="SemiBold"
-                           Margin="0,0,0,6"/>
-
-                <TextBox x:Name="TaskDescriptionBox"
-                         Height="60"
-                         FontSize="14"
-                         Padding="8"
-                         AcceptsReturn="True"
-                         TextWrapping="Wrap"
-                         VerticalScrollBarVisibility="Auto"
-                         Margin="0,0,0,16"/>
-
-                <Grid Margin="0,0,0,20">
+                <!-- Title Row: Task Title + Your Name -->
+                <Grid Margin="0,0,0,9">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="20"/>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="14"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
+                    <!-- Task Title -->
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="Reminder date"
-                                   FontWeight="SemiBold"
-                                   Margin="0,0,0,6"/>
-
-                        <DatePicker x:Name="TaskDatePicker"
-                                    Height="36"/>
+                        <TextBlock Text="📌 Task title" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="TaskTitleBox"
+                                 Style="{StaticResource ModernTextBox}"
+                                 TextChanged="TaskTitleBox_TextChanged"/>
+                        <TextBlock x:Name="TitleErrorText" Style="{StaticResource FieldErrorText}"/>
                     </StackPanel>
 
+                    <!-- Name (for Mohanlal greeting) -->
                     <StackPanel Grid.Column="2">
-                        <TextBlock Text="Reminder time (24-hour)"
-                                   FontWeight="SemiBold"
-                                   Margin="0,0,0,6"/>
-
-                        <TextBox x:Name="TaskTimeBox"
-                                 Height="36"
-                                 Padding="8"
-                                 Text="15:00"/>
+                        <TextBlock Text="👤 Your name (for greeting)" Style="{StaticResource FieldLabel}"/>
+                        <TextBox x:Name="PersonNameBox"
+                                 Style="{StaticResource ModernTextBox}"/>
                     </StackPanel>
                 </Grid>
 
-                <StackPanel Orientation="Horizontal"
-                            HorizontalAlignment="Right">
-
-                    <Button Content="Clear"
-                            Width="100"
-                            Height="40"
-                            Margin="0,0,10,0"
-                            Click="ClearButton_Click"/>
-
-                    <Button Content="Save Task"
-                            Width="130"
-                            Height="40"
-                            Background="#686FF6"
-                            Foreground="White"
-                            FontWeight="SemiBold"
-                            BorderThickness="0"
-                            Click="SaveTaskButton_Click"/>
+                <!-- Description -->
+                <StackPanel Margin="0,0,0,9">
+                    <TextBlock Text="📄 Description (optional)" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaskDescriptionBox"
+                             Style="{StaticResource ModernTextBox}"/>
                 </StackPanel>
+
+                <!-- Schedule Controls: 4 Columns balanced -->
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Date & Interval -->
+                    <Grid Grid.Column="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Date -->
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="📅 Reminder date" Style="{StaticResource FieldLabel}"/>
+                            <DatePicker x:Name="TaskDatePicker"
+                                        Height="34"
+                                        SelectedDateChanged="TaskDatePicker_SelectedDateChanged"/>
+                            <TextBlock x:Name="DateErrorText" Style="{StaticResource FieldErrorText}"/>
+                        </StackPanel>
+
+                        <!-- Interval -->
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="🔄 Repeat interval" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox x:Name="RepeatIntervalComboBox"
+                                      Height="34"
+                                      SelectedIndex="0"
+                                      SelectionChanged="RepeatIntervalComboBox_SelectionChanged">
+                                <ComboBoxItem Content="Does not repeat"/>
+                                <ComboBoxItem Content="15 minutes"/>
+                                <ComboBoxItem Content="30 minutes"/>
+                                <ComboBoxItem Content="1 hour"/>
+                                <ComboBoxItem Content="2 hours"/>
+                                <ComboBoxItem Content="Daily"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Right: Start Time & End Time -->
+                    <Grid Grid.Column="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="10"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Start Time -->
+                        <StackPanel Grid.Column="0">
+                            <TextBlock x:Name="StartTimeLabel"
+                                       Text="⏰ Reminder time"
+                                       Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="5"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="5"/>
+                                    <ColumnDefinition Width="64"/>
+                                </Grid.ColumnDefinitions>
+
+                                <ComboBox x:Name="StartHourBox" Grid.Column="0" Style="{StaticResource TimePart}"
+                                          SelectionChanged="StartTimePicker_SelectionChanged"/>
+                                <TextBlock Grid.Column="1" Text=":" FontSize="15" FontWeight="Bold" Foreground="#64748B"
+                                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                <ComboBox x:Name="StartMinuteBox" Grid.Column="2" Style="{StaticResource TimePart}"
+                                          SelectionChanged="StartTimePicker_SelectionChanged"/>
+                                <ComboBox x:Name="StartAmPmBox" Grid.Column="4" Style="{StaticResource TimePart}"
+                                          SelectionChanged="StartTimePicker_SelectionChanged">
+                                    <ComboBoxItem Content="AM"/>
+                                    <ComboBoxItem Content="PM"/>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock x:Name="StartTimeErrorText" Style="{StaticResource FieldErrorText}"/>
+                        </StackPanel>
+
+                        <!-- End Time -->
+                        <StackPanel Grid.Column="2">
+                            <TextBlock x:Name="EndTimeLabel"
+                                       Text="⏳ End time (repeating only)"
+                                       Style="{StaticResource FieldLabel}"/>
+                            <Grid x:Name="EndTimePanel" IsEnabled="False" Opacity="0.45">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="5"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="5"/>
+                                    <ColumnDefinition Width="64"/>
+                                </Grid.ColumnDefinitions>
+
+                                <ComboBox x:Name="EndHourBox" Grid.Column="0" Style="{StaticResource TimePart}"
+                                          SelectionChanged="EndTimePicker_SelectionChanged"/>
+                                <TextBlock Grid.Column="1" Text=":" FontSize="15" FontWeight="Bold" Foreground="#64748B"
+                                           VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                <ComboBox x:Name="EndMinuteBox" Grid.Column="2" Style="{StaticResource TimePart}"
+                                          SelectionChanged="EndTimePicker_SelectionChanged"/>
+                                <ComboBox x:Name="EndAmPmBox" Grid.Column="4" Style="{StaticResource TimePart}"
+                                          SelectionChanged="EndTimePicker_SelectionChanged">
+                                    <ComboBoxItem Content="AM"/>
+                                    <ComboBoxItem Content="PM"/>
+                                </ComboBox>
+                            </Grid>
+                            <TextBlock x:Name="EndTimeErrorText" Style="{StaticResource FieldErrorText}"/>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+
+                <!-- Form Footer: Inline Status Banner + Action Buttons -->
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="↺ Clear"
+                                Width="85"
+                                Style="{StaticResource SecondaryButton}"
+                                Margin="0,0,10,0"
+                                Click="ClearButton_Click"/>
+
+                        <Button Content="💾 Save Task"
+                                Width="120"
+                                Style="{StaticResource PrimaryButton}"
+                                Click="SaveTaskButton_Click"/>
+                    </StackPanel>
+
+                    <Border x:Name="FormStatusBorder"
+                            CornerRadius="8"
+                            BorderThickness="1"
+                            Padding="10,6"
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="FormStatusText"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   TextWrapping="Wrap"/>
+                    </Border>
+                </DockPanel>
             </StackPanel>
         </Border>
 
-        <!-- Saved task list -->
+        <!-- ══════════════════════════════════════════════
+             SAVED TASKS LIST CARD
+             ══════════════════════════════════════════════ -->
         <Border Grid.Row="2"
-                Background="White"
-                CornerRadius="14"
-                Padding="22">
+                Background="#151D2E"
+                CornerRadius="12"
+                BorderBrush="#26334D"
+                BorderThickness="1"
+                Padding="18,14">
+            <Border.Effect>
+                <DropShadowEffect Color="#000000" Direction="270" ShadowDepth="3" BlurRadius="14" Opacity="0.30"/>
+            </Border.Effect>
 
             <DockPanel>
-                <TextBlock DockPanel.Dock="Top"
-                           Text="Your tasks"
-                           FontSize="20"
-                           FontWeight="SemiBold"
-                           Foreground="#252B40"
-                           Margin="0,0,0,16"/>
+                <!-- Task List Card Header: Title + Count Badge + Search -->
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" LastChildFill="True">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                        <TextBlock Text="📋 Your Tasks"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F8FAFC"/>
 
-                <ListBox x:Name="TasksListBox"
-                         BorderThickness="0"
-                         Background="White"
-                         FontSize="14"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"/>
+                        <Border x:Name="TaskCountBadgeBorder"
+                                Background="#1E1B4B"
+                                BorderBrush="#3730A3"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="8,2"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center">
+                            <TextBlock x:Name="TaskCountBadge"
+                                       Text="0 tasks"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="#A5B4FC"/>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Real-time Filter Search Box -->
+                    <Border DockPanel.Dock="Right"
+                            Background="#0F172A"
+                            BorderBrush="#26334D"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            Padding="8,2"
+                            Width="210"
+                            HorizontalAlignment="Right">
+                        <DockPanel>
+                            <TextBlock Text="🔍"
+                                       FontSize="10"
+                                       Foreground="#64748B"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,6,0"/>
+                            <TextBox x:Name="SearchBox"
+                                     Background="Transparent"
+                                     Foreground="#F8FAFC"
+                                     CaretBrush="#818CF8"
+                                     BorderThickness="0"
+                                     FontSize="12"
+                                     VerticalContentAlignment="Center"
+                                     TextChanged="SearchBox_TextChanged"/>
+                        </DockPanel>
+                    </Border>
+                </DockPanel>
+
+                <!-- Tasks ListView & Empty State Container -->
+                <Grid>
+                    <ListView x:Name="TasksListView"
+                              BorderThickness="0"
+                              Background="Transparent"
+                              Foreground="#F8FAFC"
+                              FontSize="12"
+                              ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListView.View>
+                            <GridView>
+                                <!-- Task Title & Description -->
+                                <GridViewColumn Header="📌 Task Title" Width="200">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center" Margin="2,0">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="#F8FAFC"/>
+                                                <TextBlock Text="{Binding Description}"
+                                                           FontSize="11"
+                                                           Foreground="#94A3B8"
+                                                           Visibility="{Binding DescriptionVisibility}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           MaxWidth="190"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+
+                                <!-- Name Column -->
+                                <GridViewColumn Header="👤 Name" Width="95" DisplayMemberBinding="{Binding PersonNameDisplay}"/>
+
+                                <!-- Repeat Interval Column -->
+                                <GridViewColumn Header="🔄 Interval" Width="120" DisplayMemberBinding="{Binding IntervalDisplay}"/>
+
+                                <!-- Active Hours Column -->
+                                <GridViewColumn Header="🕒 Active Hours" Width="145" DisplayMemberBinding="{Binding TimeWindowDisplay}"/>
+
+                                <!-- Next Reminder Due Column -->
+                                <GridViewColumn Header="⏰ Next Due" Width="155" DisplayMemberBinding="{Binding NextDueDisplay}"/>
+
+                                <!-- Status Badge Column -->
+                                <GridViewColumn Header="🏷️ Status" Width="90">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border CornerRadius="8" Padding="7,2" HorizontalAlignment="Left"
+                                                    Background="{Binding StatusBgColor}">
+                                                <TextBlock Text="{Binding StatusDisplay}" FontSize="11" FontWeight="SemiBold"
+                                                           Foreground="{Binding StatusFgColor}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+
+                                <!-- Action Column (Delete) -->
+                                <GridViewColumn Header="⚡ Action" Width="70">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Content="🗑 Delete"
+                                                    Style="{StaticResource DangerButton}"
+                                                    Click="DeleteTaskButton_Click"
+                                                    Tag="{Binding Id}"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+
+                    <!-- Empty State Placeholder -->
+                    <StackPanel x:Name="EmptyStatePanel"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Visibility="Collapsed">
+                        <TextBlock Text="🔔" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,6" Opacity="0.7"/>
+                        <TextBlock x:Name="EmptyStateTitle"
+                                   Text="No reminders yet"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="#E2E8F0"
+                                   HorizontalAlignment="Center"/>
+                        <TextBlock x:Name="EmptyStateSubtitle"
+                                   Text="Create a new task above to get your Mohanlal animated alerts!"
+                                   FontSize="12"
+                                   Foreground="#64748B"
+                                   HorizontalAlignment="Center"
+                                   Margin="0,3,0,0"/>
+                    </StackPanel>
+                </Grid>
             </DockPanel>
         </Border>
     </Grid>

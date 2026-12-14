@@ -1,4 +1,3 @@
-﻿
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -22,21 +21,17 @@ namespace RemindMeApp
 
             string databasePath = Path.Combine(folder, "remindme.db");
 
-            _connectionString =
-                $"Data Source={databasePath}";
+            _connectionString = $"Data Source={databasePath}";
 
             InitializeDatabase();
         }
 
         private void InitializeDatabase()
         {
-            using var connection =
-                new SqliteConnection(_connectionString);
-
+            using var connection = new SqliteConnection(_connectionString);
             connection.Open();
 
             using var command = connection.CreateCommand();
-
             command.CommandText = @"
                 CREATE TABLE IF NOT EXISTS Tasks
                 (
@@ -44,42 +39,69 @@ namespace RemindMeApp
                     Title TEXT NOT NULL,
                     Description TEXT,
                     DueAt TEXT NOT NULL,
-                    IsCompleted INTEGER NOT NULL DEFAULT 0
+                    IsCompleted INTEGER NOT NULL DEFAULT 0,
+                    RepeatIntervalMinutes INTEGER NOT NULL DEFAULT 0,
+                    StartTime TEXT,
+                    EndTime TEXT,
+                    PersonName TEXT
                 );";
-
             command.ExecuteNonQuery();
+
+            // Ensure columns exist if table was created in an earlier version
+            AddColumnIfNotExists(connection, "Tasks", "RepeatIntervalMinutes", "INTEGER NOT NULL DEFAULT 0");
+            AddColumnIfNotExists(connection, "Tasks", "StartTime", "TEXT");
+            AddColumnIfNotExists(connection, "Tasks", "EndTime", "TEXT");
+            AddColumnIfNotExists(connection, "Tasks", "PersonName", "TEXT");
+        }
+
+        private static void AddColumnIfNotExists(SqliteConnection connection, string table, string column, string columnDef)
+        {
+            using var checkCmd = connection.CreateCommand();
+            checkCmd.CommandText = $"PRAGMA table_info({table});";
+            using var reader = checkCmd.ExecuteReader();
+            bool exists = false;
+            while (reader.Read())
+            {
+                string colName = reader.GetString(1);
+                if (string.Equals(colName, column, StringComparison.OrdinalIgnoreCase))
+                {
+                    exists = true;
+                    break;
+                }
+            }
+            reader.Close();
+
+            if (!exists)
+            {
+                using var alterCmd = connection.CreateCommand();
+                alterCmd.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {columnDef};";
+                alterCmd.ExecuteNonQuery();
+            }
         }
 
         public int SaveTask(ReminderTask task)
         {
-            using var connection =
-                new SqliteConnection(_connectionString);
-
+            using var connection = new SqliteConnection(_connectionString);
             connection.Open();
 
             using var command = connection.CreateCommand();
-
             command.CommandText = @"
                 INSERT INTO Tasks
-                    (Title, Description, DueAt, IsCompleted)
+                    (Title, Description, DueAt, IsCompleted, RepeatIntervalMinutes, StartTime, EndTime, PersonName)
                 VALUES
-                    ($title, $description, $dueAt, 0);
+                    ($title, $description, $dueAt, 0, $interval, $startTime, $endTime, $personName);
 
                 SELECT last_insert_rowid();";
 
-            command.Parameters.AddWithValue(
-                "$title", task.Title);
+            command.Parameters.AddWithValue("$title", task.Title);
+            command.Parameters.AddWithValue("$description", task.Description);
+            command.Parameters.AddWithValue("$dueAt", task.DueAt.ToString("O", CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("$interval", task.RepeatIntervalMinutes);
+            command.Parameters.AddWithValue("$startTime", (object?)task.StartTime ?? DBNull.Value);
+            command.Parameters.AddWithValue("$endTime", (object?)task.EndTime ?? DBNull.Value);
+            command.Parameters.AddWithValue("$personName", (object?)task.PersonName ?? DBNull.Value);
 
-            command.Parameters.AddWithValue(
-                "$description", task.Description);
-
-            command.Parameters.AddWithValue(
-                "$dueAt", task.DueAt.ToString(
-                    "O", CultureInfo.InvariantCulture));
-
-            task.Id = Convert.ToInt32(
-                command.ExecuteScalar());
-
+            task.Id = Convert.ToInt32(command.ExecuteScalar());
             return task.Id;
         }
 
@@ -87,20 +109,16 @@ namespace RemindMeApp
         {
             var tasks = new List<ReminderTask>();
 
-            using var connection =
-                new SqliteConnection(_connectionString);
-
+            using var connection = new SqliteConnection(_connectionString);
             connection.Open();
 
             using var command = connection.CreateCommand();
-
             command.CommandText = @"
-                SELECT Id, Title, Description, DueAt, IsCompleted
+                SELECT Id, Title, Description, DueAt, IsCompleted, RepeatIntervalMinutes, StartTime, EndTime, PersonName
                 FROM Tasks
                 ORDER BY DueAt;";
 
             using var reader = command.ExecuteReader();
-
             while (reader.Read())
             {
                 tasks.Add(new ReminderTask
@@ -114,51 +132,51 @@ namespace RemindMeApp
                         reader.GetString(3),
                         CultureInfo.InvariantCulture,
                         DateTimeStyles.RoundtripKind),
-                    IsCompleted = reader.GetInt32(4) == 1
+                    IsCompleted = reader.GetInt32(4) == 1,
+                    RepeatIntervalMinutes = reader.IsDBNull(5) ? 0 : reader.GetInt32(5),
+                    StartTime = reader.IsDBNull(6) ? null : reader.GetString(6),
+                    EndTime = reader.IsDBNull(7) ? null : reader.GetString(7),
+                    PersonName = reader.IsDBNull(8) ? null : reader.GetString(8)
                 });
             }
 
             return tasks;
         }
 
-
         public void MarkTaskCompleted(int taskId)
         {
-            using var connection =
-                new Microsoft.Data.Sqlite.SqliteConnection(
-                    _connectionString);
-
+            using var connection = new SqliteConnection(_connectionString);
             connection.Open();
 
             using var command = connection.CreateCommand();
-
-            command.CommandText =
-                "UPDATE Tasks SET IsCompleted = 1 WHERE Id = $id";
-
+            command.CommandText = "UPDATE Tasks SET IsCompleted = 1 WHERE Id = $id";
             command.Parameters.AddWithValue("$id", taskId);
             command.ExecuteNonQuery();
         }
 
         public void UpdateTaskDueAt(int taskId, DateTime dueAt)
         {
-            using var connection =
-                new Microsoft.Data.Sqlite.SqliteConnection(
-                    _connectionString);
-
+            using var connection = new SqliteConnection(_connectionString);
             connection.Open();
 
             using var command = connection.CreateCommand();
-
-            command.CommandText =
-                "UPDATE Tasks SET DueAt = $dueAt WHERE Id = $id";
-
+            command.CommandText = "UPDATE Tasks SET DueAt = $dueAt WHERE Id = $id";
             command.Parameters.AddWithValue(
-                "$dueAt", dueAt.ToString(
-                    "O", System.Globalization.CultureInfo.InvariantCulture));
-
+                "$dueAt",
+                dueAt.ToString("O", CultureInfo.InvariantCulture));
             command.Parameters.AddWithValue("$id", taskId);
             command.ExecuteNonQuery();
         }
 
+        public void DeleteTask(int taskId)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM Tasks WHERE Id = $id";
+            command.Parameters.AddWithValue("$id", taskId);
+            command.ExecuteNonQuery();
+        }
     }
 }
