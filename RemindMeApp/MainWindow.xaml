@@ -16,6 +16,16 @@
             <Setter Property="Margin" Value="0,0,0,5"/>
         </Style>
 
+        <!-- Inline Field Validation Message Style -->
+        <Style x:Key="FieldErrorText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="#F87171"/>
+            <Setter Property="Margin" Value="2,4,0,0"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+
         <!-- Modern Dark Input TextBox Style -->
         <Style x:Key="ModernTextBox" TargetType="TextBox">
             <Setter Property="Height" Value="34"/>
@@ -49,6 +59,9 @@
                                 <Setter TargetName="border" Property="BorderBrush" Value="#818CF8"/>
                                 <Setter TargetName="border" Property="Background" Value="#070A12"/>
                             </Trigger>
+                            <Trigger Property="Tag" Value="Error">
+                                <Setter TargetName="border" Property="BorderBrush" Value="#EF4444"/>
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -64,7 +77,106 @@
             <Setter Property="BorderBrush" Value="#26334D"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid x:Name="templateRoot" SnapsToDevicePixels="True">
+                            <ToggleButton x:Name="toggleButton"
+                                          Background="{TemplateBinding Background}"
+                                          BorderBrush="{TemplateBinding BorderBrush}"
+                                          BorderThickness="{TemplateBinding BorderThickness}"
+                                          Tag="{TemplateBinding Tag}"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                                          ClickMode="Press"
+                                          Focusable="False">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="ComboBorder"
+                                                Background="{TemplateBinding Background}"
+                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                CornerRadius="7"
+                                                SnapsToDevicePixels="True">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="20"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path x:Name="Arrow"
+                                                      Grid.Column="1"
+                                                      Data="M 0,0 L 4,4 L 8,0"
+                                                      Stroke="#94A3B8"
+                                                      StrokeThickness="1.6"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      StrokeLineJoin="Round"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#3B4F75"/>
+                                                <Setter TargetName="Arrow" Property="Stroke" Value="#F8FAFC"/>
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#818CF8"/>
+                                                <Setter TargetName="ComboBorder" Property="Background" Value="#070A12"/>
+                                                <Setter TargetName="Arrow" Property="Stroke" Value="#818CF8"/>
+                                            </Trigger>
+                                            <Trigger Property="Tag" Value="Error">
+                                                <Setter TargetName="ComboBorder" Property="BorderBrush" Value="#EF4444"/>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+
+                            <ContentPresenter x:Name="contentPresenter"
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                                              ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                              Margin="9,0,22,0"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"
+                                              SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+
+                            <Popup x:Name="PART_Popup"
+                                   AllowsTransparency="True"
+                                   IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}"
+                                   Placement="Bottom"
+                                   PopupAnimation="Slide"
+                                   Focusable="False">
+                                <Border x:Name="DropDownBorder"
+                                        MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                        MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                                        Margin="0,3,0,0"
+                                        Background="#151D2E"
+                                        BorderBrush="#26334D"
+                                        BorderThickness="1"
+                                        CornerRadius="7"
+                                        Padding="0,3">
+                                    <ScrollViewer x:Name="DropDownScrollViewer"
+                                                  VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled"
+                                                  CanContentScroll="True"
+                                                  SnapsToDevicePixels="True">
+                                        <ItemsPresenter x:Name="ItemsPresenter"
+                                                        KeyboardNavigation.DirectionalNavigation="Contained"
+                                                        SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- ComboBox Item Dark Style -->
@@ -101,23 +213,115 @@
         <Style x:Key="TimePart" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
             <Setter Property="Height" Value="34"/>
             <Setter Property="FontSize" Value="13"/>
+            <Setter Property="MaxDropDownHeight" Value="240"/>
         </Style>
 
         <!-- Global DatePicker Dark Styling -->
+        <Style TargetType="DatePickerTextBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#F8FAFC"/>
+            <Setter Property="CaretBrush" Value="#818CF8"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="9,0,0,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DatePickerTextBox">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Focusable="False"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="Center"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style TargetType="DatePicker">
             <Setter Property="Height" Value="34"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="Background" Value="#0F172A"/>
             <Setter Property="Foreground" Value="#F8FAFC"/>
             <Setter Property="BorderBrush" Value="#26334D"/>
             <Setter Property="BorderThickness" Value="1"/>
-        </Style>
+            <Setter Property="IsTodayHighlighted" Value="True"/>
+            <Setter Property="SelectedDateFormat" Value="Short"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DatePicker">
+                        <Border x:Name="DateBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                Padding="8,0,4,0"
+                                SnapsToDevicePixels="True">
+                            <Grid x:Name="PART_Root"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
 
-        <Style TargetType="DatePickerTextBox">
-            <Setter Property="Background" Value="#0F172A"/>
-            <Setter Property="Foreground" Value="#F8FAFC"/>
-            <Setter Property="CaretBrush" Value="#818CF8"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                <DatePickerTextBox x:Name="PART_TextBox"
+                                                   Grid.Column="0"
+                                                   Focusable="{TemplateBinding Focusable}"
+                                                   HorizontalContentAlignment="Stretch"
+                                                   VerticalContentAlignment="Center"/>
+
+                                <Button x:Name="PART_Button"
+                                        Grid.Column="1"
+                                        Width="26"
+                                        Height="26"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Cursor="Hand"
+                                        Focusable="False"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="CalBtnBorder"
+                                                    Background="Transparent"
+                                                    CornerRadius="5">
+                                                <TextBlock Text="📅"
+                                                           FontSize="12"
+                                                           HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="CalBtnBorder" Property="Background" Value="#1E293B"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+
+                                <Popup x:Name="PART_Popup"
+                                       AllowsTransparency="True"
+                                       Placement="Bottom"
+                                       PlacementTarget="{Binding ElementName=DateBorder}"
+                                       StaysOpen="False"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="DateBorder" Property="BorderBrush" Value="#3B4F75"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="DateBorder" Property="BorderBrush" Value="#818CF8"/>
+                                <Setter TargetName="DateBorder" Property="Background" Value="#070A12"/>
+                            </Trigger>
+                            <Trigger Property="Tag" Value="Error">
+                                <Setter TargetName="DateBorder" Property="BorderBrush" Value="#EF4444"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <!-- Primary Action Button (Save) -->
@@ -309,43 +513,6 @@
                                Foreground="#94A3B8"/>
                 </StackPanel>
             </StackPanel>
-
-            <!-- Header Status Badges on Right -->
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                <Border Background="#1E1B4B"
-                        BorderBrush="#3730A3"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        Padding="10,4"
-                        Margin="0,0,8,0"
-                        VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="⚡" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="HeaderActiveBadge"
-                                   Text="0 active"
-                                   FontSize="11"
-                                   FontWeight="SemiBold"
-                                   Foreground="#A5B4FC"
-                                   VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Background="#064E3B"
-                        BorderBrush="#047857"
-                        BorderThickness="1"
-                        CornerRadius="12"
-                        Padding="10,4"
-                        VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="👤" FontSize="10" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                        <TextBlock Text="Mohanlal Alerts Ready"
-                                   FontSize="11"
-                                   FontWeight="SemiBold"
-                                   Foreground="#6EE7B7"
-                                   VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
         </DockPanel>
 
         <!-- ══════════════════════════════════════════════
@@ -375,7 +542,9 @@
                     <StackPanel Grid.Column="0">
                         <TextBlock Text="📌 Task title" Style="{StaticResource FieldLabel}"/>
                         <TextBox x:Name="TaskTitleBox"
-                                 Style="{StaticResource ModernTextBox}"/>
+                                 Style="{StaticResource ModernTextBox}"
+                                 TextChanged="TaskTitleBox_TextChanged"/>
+                        <TextBlock x:Name="TitleErrorText" Style="{StaticResource FieldErrorText}"/>
                     </StackPanel>
 
                     <!-- Name (for Mohanlal greeting) -->
@@ -412,7 +581,10 @@
                         <!-- Date -->
                         <StackPanel Grid.Column="0">
                             <TextBlock Text="📅 Reminder date" Style="{StaticResource FieldLabel}"/>
-                            <DatePicker x:Name="TaskDatePicker" Height="34"/>
+                            <DatePicker x:Name="TaskDatePicker"
+                                        Height="34"
+                                        SelectedDateChanged="TaskDatePicker_SelectedDateChanged"/>
+                            <TextBlock x:Name="DateErrorText" Style="{StaticResource FieldErrorText}"/>
                         </StackPanel>
 
                         <!-- Interval -->
@@ -427,6 +599,7 @@
                                 <ComboBoxItem Content="30 minutes"/>
                                 <ComboBoxItem Content="1 hour"/>
                                 <ComboBoxItem Content="2 hours"/>
+                                <ComboBoxItem Content="Daily"/>
                             </ComboBox>
                         </StackPanel>
                     </Grid>
@@ -453,15 +626,19 @@
                                     <ColumnDefinition Width="64"/>
                                 </Grid.ColumnDefinitions>
 
-                                <ComboBox x:Name="StartHourBox" Grid.Column="0" Style="{StaticResource TimePart}"/>
+                                <ComboBox x:Name="StartHourBox" Grid.Column="0" Style="{StaticResource TimePart}"
+                                          SelectionChanged="StartTimePicker_SelectionChanged"/>
                                 <TextBlock Grid.Column="1" Text=":" FontSize="15" FontWeight="Bold" Foreground="#64748B"
                                            VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                <ComboBox x:Name="StartMinuteBox" Grid.Column="2" Style="{StaticResource TimePart}"/>
-                                <ComboBox x:Name="StartAmPmBox" Grid.Column="4" Style="{StaticResource TimePart}">
+                                <ComboBox x:Name="StartMinuteBox" Grid.Column="2" Style="{StaticResource TimePart}"
+                                          SelectionChanged="StartTimePicker_SelectionChanged"/>
+                                <ComboBox x:Name="StartAmPmBox" Grid.Column="4" Style="{StaticResource TimePart}"
+                                          SelectionChanged="StartTimePicker_SelectionChanged">
                                     <ComboBoxItem Content="AM"/>
                                     <ComboBoxItem Content="PM"/>
                                 </ComboBox>
                             </Grid>
+                            <TextBlock x:Name="StartTimeErrorText" Style="{StaticResource FieldErrorText}"/>
                         </StackPanel>
 
                         <!-- End Time -->
@@ -478,22 +655,26 @@
                                     <ColumnDefinition Width="64"/>
                                 </Grid.ColumnDefinitions>
 
-                                <ComboBox x:Name="EndHourBox" Grid.Column="0" Style="{StaticResource TimePart}"/>
+                                <ComboBox x:Name="EndHourBox" Grid.Column="0" Style="{StaticResource TimePart}"
+                                          SelectionChanged="EndTimePicker_SelectionChanged"/>
                                 <TextBlock Grid.Column="1" Text=":" FontSize="15" FontWeight="Bold" Foreground="#64748B"
                                            VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                                <ComboBox x:Name="EndMinuteBox" Grid.Column="2" Style="{StaticResource TimePart}"/>
-                                <ComboBox x:Name="EndAmPmBox" Grid.Column="4" Style="{StaticResource TimePart}">
+                                <ComboBox x:Name="EndMinuteBox" Grid.Column="2" Style="{StaticResource TimePart}"
+                                          SelectionChanged="EndTimePicker_SelectionChanged"/>
+                                <ComboBox x:Name="EndAmPmBox" Grid.Column="4" Style="{StaticResource TimePart}"
+                                          SelectionChanged="EndTimePicker_SelectionChanged">
                                     <ComboBoxItem Content="AM"/>
                                     <ComboBoxItem Content="PM"/>
                                 </ComboBox>
                             </Grid>
+                            <TextBlock x:Name="EndTimeErrorText" Style="{StaticResource FieldErrorText}"/>
                         </StackPanel>
                     </Grid>
                 </Grid>
 
-                <!-- Form Buttons -->
-                <DockPanel LastChildFill="False">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <!-- Form Footer: Inline Status Banner + Action Buttons -->
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="↺ Clear"
                                 Width="85"
                                 Style="{StaticResource SecondaryButton}"
@@ -505,6 +686,19 @@
                                 Style="{StaticResource PrimaryButton}"
                                 Click="SaveTaskButton_Click"/>
                     </StackPanel>
+
+                    <Border x:Name="FormStatusBorder"
+                            CornerRadius="8"
+                            BorderThickness="1"
+                            Padding="10,6"
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="FormStatusText"
+                                   FontSize="12"
+                                   FontWeight="Medium"
+                                   TextWrapping="Wrap"/>
+                    </Border>
                 </DockPanel>
             </StackPanel>
         </Border>

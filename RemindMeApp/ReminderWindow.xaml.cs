@@ -47,7 +47,15 @@ namespace RemindMeApp
 
             if (string.IsNullOrWhiteSpace(task.Description))
             {
-                if (task.RepeatIntervalMinutes > 0 && !string.IsNullOrWhiteSpace(task.StartTime) && !string.IsNullOrWhiteSpace(task.EndTime))
+                if (task.RepeatIntervalMinutes == MainWindow.DailyIntervalMinutes)
+                {
+                    string timeText = string.IsNullOrWhiteSpace(task.StartTime)
+                        ? task.DueAt.ToString("h:mm tt")
+                        : task.StartTime;
+                    TaskDescriptionText.Text = $"Repeats daily at {timeText}";
+                    TaskDescriptionText.Visibility = Visibility.Visible;
+                }
+                else if (task.RepeatIntervalMinutes > 0 && !string.IsNullOrWhiteSpace(task.StartTime) && !string.IsNullOrWhiteSpace(task.EndTime))
                 {
                     TaskDescriptionText.Text = $"Repeats {task.IntervalDisplay.ToLower()} ({task.StartTime} – {task.EndTime})";
                     TaskDescriptionText.Visibility = Visibility.Visible;

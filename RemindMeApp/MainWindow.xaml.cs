@@ -26,12 +26,14 @@ namespace RemindMeApp
 
         private bool _allowExit;
 
+        public const int DailyIntervalMinutes = 1440;
+
         // ── 12-hour dropdown options ───────────────────────────────────────────
         private static readonly string[] Hours =
             { "12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11" };
 
         private static readonly string[] Minutes =
-            { "00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55" };
+            Enumerable.Range(0, 60).Select(m => m.ToString("D2")).ToArray();
 
         public MainWindow()
         {
@@ -117,7 +119,7 @@ namespace RemindMeApp
             if (hour12 == 0) hour12 = 12;
 
             hourBox.SelectedItem = hour12.ToString();
-            minuteBox.SelectedItem = (minute / 5 * 5).ToString("D2"); // round to nearest 5-min slot
+            minuteBox.SelectedItem = Math.Clamp(minute, 0, 59).ToString("D2");
             amPmBox.SelectedIndex = isPm ? 1 : 0;
         }
 
@@ -153,24 +155,121 @@ namespace RemindMeApp
             return $"{h12}:{t.Minutes:D2} {(pm ? "PM" : "AM")}";
         }
 
+        // ── Validation & Inline Status Helpers ─────────────────────────────────
+
+        private static void SetFieldError(TextBlock? errorLabel, string? message, params FrameworkElement?[] controls)
+        {
+            bool hasError = !string.IsNullOrEmpty(message);
+
+            if (errorLabel != null)
+            {
+                errorLabel.Text = message ?? string.Empty;
+                errorLabel.Visibility = hasError ? Visibility.Visible : Visibility.Collapsed;
+            }
+
+            foreach (var control in controls)
+            {
+                if (control != null)
+                {
+                    control.Tag = hasError ? "Error" : null;
+                }
+            }
+        }
+
+        private void ClearFormStatus()
+        {
+            if (FormStatusBorder != null)
+            {
+                FormStatusBorder.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private void ShowFormStatus(string message, bool isError)
+        {
+            if (FormStatusBorder == null || FormStatusText == null) return;
+
+            FormStatusText.Text = message;
+            if (isError)
+            {
+                FormStatusBorder.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(59, 24, 24));
+                FormStatusBorder.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(127, 29, 29));
+                FormStatusText.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(252, 165, 165));
+            }
+            else
+            {
+                FormStatusBorder.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(6, 78, 59));
+                FormStatusBorder.BorderBrush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(4, 120, 87));
+                FormStatusText.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(110, 231, 183));
+            }
+
+            FormStatusBorder.Visibility = Visibility.Visible;
+        }
+
+        private void ClearAllValidation()
+        {
+            SetFieldError(TitleErrorText, null, TaskTitleBox);
+            SetFieldError(DateErrorText, null, TaskDatePicker);
+            SetFieldError(StartTimeErrorText, null, StartHourBox, StartMinuteBox, StartAmPmBox);
+            SetFieldError(EndTimeErrorText, null, EndHourBox, EndMinuteBox, EndAmPmBox);
+            ClearFormStatus();
+        }
+
+        private void TaskTitleBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            SetFieldError(TitleErrorText, null, TaskTitleBox);
+            ClearFormStatus();
+        }
+
+        private void TaskDatePicker_SelectedDateChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            SetFieldError(DateErrorText, null, TaskDatePicker);
+            SetFieldError(StartTimeErrorText, null, StartHourBox, StartMinuteBox, StartAmPmBox);
+            ClearFormStatus();
+        }
+
+        private void StartTimePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            SetFieldError(StartTimeErrorText, null, StartHourBox, StartMinuteBox, StartAmPmBox);
+            SetFieldError(EndTimeErrorText, null, EndHourBox, EndMinuteBox, EndAmPmBox);
+            ClearFormStatus();
+        }
+
+        private void EndTimePicker_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            SetFieldError(EndTimeErrorText, null, EndHourBox, EndMinuteBox, EndAmPmBox);
+            ClearFormStatus();
+        }
+
         // ── Selection-changed handler ──────────────────────────────────────────
 
         private void RepeatIntervalComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (EndTimePanel == null) return;
 
+            SetFieldError(DateErrorText, null, TaskDatePicker);
+            SetFieldError(StartTimeErrorText, null, StartHourBox, StartMinuteBox, StartAmPmBox);
+            SetFieldError(EndTimeErrorText, null, EndHourBox, EndMinuteBox, EndAmPmBox);
+            ClearFormStatus();
+
             int interval = GetSelectedIntervalMinutes();
             if (interval == 0)
             {
-                StartTimeLabel.Text = "Reminder time";
-                EndTimeLabel.Text = "End time (repeating tasks only)";
+                StartTimeLabel.Text = "⏰ Reminder time";
+                EndTimeLabel.Text = "⏳ End time (repeating only)";
                 EndTimePanel.IsEnabled = false;
-                EndTimePanel.Opacity = 0.5;
+                EndTimePanel.Opacity = 0.45;
+            }
+            else if (interval == DailyIntervalMinutes)
+            {
+                StartTimeLabel.Text = "⏰ Daily reminder time";
+                EndTimeLabel.Text = "⏳ End time (not needed for daily)";
+                EndTimePanel.IsEnabled = false;
+                EndTimePanel.Opacity = 0.45;
             }
             else
             {
-                StartTimeLabel.Text = "Start time";
-                EndTimeLabel.Text = "End time";
+                StartTimeLabel.Text = "⏰ Start time";
+                EndTimeLabel.Text = "⏳ End time";
                 EndTimePanel.IsEnabled = true;
                 EndTimePanel.Opacity = 1.0;
             }
@@ -184,6 +283,7 @@ namespace RemindMeApp
                 2 => 30,
                 3 => 60,
                 4 => 120,
+                5 => DailyIntervalMinutes,
                 _ => 0
             };
         }
@@ -201,11 +301,10 @@ namespace RemindMeApp
 
         private void UpdateTaskCountBadge()
         {
-            int activeCount = _tasks.Count(t => !t.IsCompleted);
-            string countStr = activeCount == 1 ? "1 active" : $"{activeCount} active";
+            if (TaskCountBadge == null) return;
 
-            if (TaskCountBadge != null) TaskCountBadge.Text = countStr;
-            if (HeaderActiveBadge != null) HeaderActiveBadge.Text = countStr;
+            int activeCount = _tasks.Count(t => !t.IsCompleted);
+            TaskCountBadge.Text = activeCount == 1 ? "1 active" : $"{activeCount} active";
         }
 
         private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -255,111 +354,146 @@ namespace RemindMeApp
 
         private void SaveTaskButton_Click(object sender, RoutedEventArgs e)
         {
+            ClearAllValidation();
+
             string title = TaskTitleBox.Text.Trim();
             string description = TaskDescriptionBox.Text.Trim();
             string personName = PersonNameBox.Text.Trim();
 
+            int intervalMinutes = GetSelectedIntervalMinutes();
+            DateTime now = DateTime.Now;
+            System.Windows.Controls.Control? firstInvalidControl = null;
+            bool hasErrors = false;
+
             if (string.IsNullOrWhiteSpace(title))
             {
-                System.Windows.MessageBox.Show("Please enter a task title.");
-                TaskTitleBox.Focus();
-                return;
+                SetFieldError(TitleErrorText, "Please enter a task title.", TaskTitleBox);
+                firstInvalidControl ??= TaskTitleBox;
+                hasErrors = true;
             }
 
+            DateTime selectedDate = default;
+            bool hasValidDate = false;
             if (TaskDatePicker.SelectedDate is not DateTime date)
             {
-                System.Windows.MessageBox.Show("Please select a reminder date.");
-                return;
+                SetFieldError(DateErrorText, "Please select a reminder date.", TaskDatePicker);
+                firstInvalidControl ??= TaskDatePicker;
+                hasErrors = true;
+            }
+            else if (date.Date < now.Date)
+            {
+                SetFieldError(
+                    DateErrorText,
+                    intervalMinutes == 0 ? "Please select a future date." : "Please select today or a future date.",
+                    TaskDatePicker);
+                firstInvalidControl ??= TaskDatePicker;
+                hasErrors = true;
+            }
+            else
+            {
+                selectedDate = date;
+                hasValidDate = true;
             }
 
-            int intervalMinutes = GetSelectedIntervalMinutes();
-
-            // Read start time from 12-hour pickers
+            TimeSpan startTime = TimeSpan.Zero;
+            bool hasValidStartTime = false;
             TimeSpan? startTimeNullable = ReadTimePicker(StartHourBox, StartMinuteBox, StartAmPmBox);
-            if (startTimeNullable is not TimeSpan startTime)
+            if (startTimeNullable is not TimeSpan parsedStartTime)
             {
-                System.Windows.MessageBox.Show("Please select a valid reminder time.");
-                return;
+                SetFieldError(StartTimeErrorText, "Please select a valid reminder time.", StartHourBox, StartMinuteBox, StartAmPmBox);
+                firstInvalidControl ??= StartHourBox;
+                hasErrors = true;
+            }
+            else
+            {
+                startTime = parsedStartTime;
+                hasValidStartTime = true;
+            }
+
+            if (intervalMinutes == 0 && hasValidDate && hasValidStartTime && selectedDate.Date.Add(startTime) <= now)
+            {
+                SetFieldError(StartTimeErrorText, "Please select a future time for today.", StartHourBox, StartMinuteBox, StartAmPmBox);
+                firstInvalidControl ??= StartHourBox;
+                hasErrors = true;
             }
 
             TimeSpan endTime = TimeSpan.Zero;
-            string? startTimeStr = null;
-            string? endTimeStr = null;
-
-            if (intervalMinutes > 0)
+            if (intervalMinutes > 0 && intervalMinutes != DailyIntervalMinutes)
             {
-                // Read end time
                 TimeSpan? endTimeNullable = ReadTimePicker(EndHourBox, EndMinuteBox, EndAmPmBox);
                 if (endTimeNullable is not TimeSpan et)
                 {
-                    System.Windows.MessageBox.Show("Please select a valid end time.");
-                    return;
+                    SetFieldError(EndTimeErrorText, "Please select a valid end time.", EndHourBox, EndMinuteBox, EndAmPmBox);
+                    firstInvalidControl ??= EndHourBox;
+                    hasErrors = true;
                 }
-
-                endTime = et;
-
-                if (endTime <= startTime)
+                else
                 {
-                    System.Windows.MessageBox.Show("End time must be after start time.");
-                    return;
+                    endTime = et;
+                    if (hasValidStartTime && endTime <= startTime)
+                    {
+                        SetFieldError(EndTimeErrorText, "End time must be after start time.", EndHourBox, EndMinuteBox, EndAmPmBox);
+                        firstInvalidControl ??= EndHourBox;
+                        hasErrors = true;
+                    }
                 }
-
-                // Store human-readable 12-hour strings in DB
-                startTimeStr = FormatTime12(startTime);
-                endTimeStr = FormatTime12(endTime);
             }
 
-            DateTime dueAt;
-            DateTime now = DateTime.Now;
+            if (hasErrors)
+            {
+                firstInvalidControl?.Focus();
+                return;
+            }
 
+            string? startTimeStr = intervalMinutes > 0 ? FormatTime12(startTime) : null;
+            string? endTimeStr = intervalMinutes > 0 && intervalMinutes != DailyIntervalMinutes
+                ? FormatTime12(endTime)
+                : null;
+
+            DateTime dueAt;
             if (intervalMinutes == 0)
             {
-                dueAt = date.Date.Add(startTime);
-
+                dueAt = selectedDate.Date.Add(startTime);
+            }
+            else if (intervalMinutes == DailyIntervalMinutes)
+            {
+                dueAt = selectedDate.Date.Add(startTime);
                 if (dueAt <= now)
                 {
-                    System.Windows.MessageBox.Show("Please select a future date and time.");
-                    return;
+                    // Chosen time already passed today, so start tomorrow.
+                    dueAt = dueAt.AddDays(1);
                 }
             }
             else
             {
-                DateTime startDateTime = date.Date.Add(startTime);
-                DateTime endDateTime = date.Date.Add(endTime);
+                DateTime startDateTime = selectedDate.Date.Add(startTime);
+                DateTime endDateTime = selectedDate.Date.Add(endTime);
 
-                if (date.Date > now.Date)
+                if (selectedDate.Date > now.Date)
                 {
                     dueAt = startDateTime;
                 }
-                else if (date.Date == now.Date)
+                else if (now < startDateTime)
                 {
-                    if (now < startDateTime)
+                    dueAt = startDateTime;
+                }
+                else if (now < endDateTime)
+                {
+                    // Inside active window: find next upcoming slot
+                    DateTime slot = startDateTime;
+                    while (slot <= now)
                     {
-                        dueAt = startDateTime;
+                        slot = slot.AddMinutes(intervalMinutes);
                     }
-                    else if (now >= startDateTime && now < endDateTime)
-                    {
-                        // Inside active window: find next upcoming slot
-                        DateTime slot = startDateTime;
-                        while (slot <= now)
-                        {
-                            slot = slot.AddMinutes(intervalMinutes);
-                        }
 
-                        dueAt = slot <= endDateTime
-                            ? slot
-                            : date.Date.AddDays(1).Add(startTime); // past today's end
-                    }
-                    else
-                    {
-                        // Past today's active window, schedule for tomorrow
-                        dueAt = date.Date.AddDays(1).Add(startTime);
-                    }
+                    dueAt = slot <= endDateTime
+                        ? slot
+                        : selectedDate.Date.AddDays(1).Add(startTime); // past today's end
                 }
                 else
                 {
-                    System.Windows.MessageBox.Show("Please select today or a future date.");
-                    return;
+                    // Past today's active window, schedule for tomorrow
+                    dueAt = selectedDate.Date.AddDays(1).Add(startTime);
                 }
             }
 
@@ -381,15 +515,17 @@ namespace RemindMeApp
                 LoadTasks();
                 ClearForm();
 
-                string msg = intervalMinutes > 0
-                    ? $"Repeating task saved! Next reminder at {dueAt:dd MMM yyyy, hh:mm tt} (repeats every {task.IntervalDisplay.ToLower()} until {endTimeStr})."
-                    : "Task saved successfully!";
+                string msg = intervalMinutes == DailyIntervalMinutes
+                    ? $"✅ Daily task saved! Triggers every day at {startTimeStr} (next: {dueAt:dd MMM, hh:mm tt})."
+                    : intervalMinutes > 0
+                        ? $"✅ Repeating task saved! Next reminder: {dueAt:dd MMM, hh:mm tt} until {endTimeStr}."
+                        : $"✅ Task saved for {dueAt:dd MMM yyyy, hh:mm tt}!";
 
-                System.Windows.MessageBox.Show(msg);
+                ShowFormStatus(msg, isError: false);
             }
             catch (Exception ex)
             {
-                System.Windows.MessageBox.Show($"Could not save task:\n{ex.Message}");
+                ShowFormStatus($"⚠ Could not save task: {ex.Message}", isError: true);
             }
         }
 
@@ -427,6 +563,7 @@ namespace RemindMeApp
             RepeatIntervalComboBox.SelectedIndex = 0;
             SetTimePicker(StartHourBox, StartMinuteBox, StartAmPmBox, 9, 0);
             SetTimePicker(EndHourBox, EndMinuteBox, EndAmPmBox, 18, 0);
+            ClearAllValidation();
             TaskTitleBox.Focus();
         }
 
@@ -514,6 +651,19 @@ namespace RemindMeApp
             if (task.RepeatIntervalMinutes <= 0)
             {
                 return task.DueAt;
+            }
+
+            if (task.RepeatIntervalMinutes == DailyIntervalMinutes)
+            {
+                TimeSpan dailyTime = TryParseTime12(task.StartTime, out var parsedDaily)
+                    ? parsedDaily
+                    : task.DueAt.TimeOfDay;
+
+                DateTime nextDayDue = now.Date.Add(dailyTime);
+                if (nextDayDue <= now || nextDayDue <= task.DueAt)
+                    nextDayDue = nextDayDue.AddDays(1);
+
+                return nextDayDue;
             }
 
             TimeSpan startTime = TimeSpan.FromHours(9);
@@ -678,18 +828,21 @@ namespace RemindMeApp
 
         public string IntervalDisplay => RepeatIntervalMinutes switch
         {
-            15  => "⚡ Every 15m",
-            30  => "⚡ Every 30m",
-            60  => "🔄 Every 1h",
-            120 => "🔄 Every 2h",
-            _   => "One-time"
+            15   => "⚡ Every 15m",
+            30   => "⚡ Every 30m",
+            60   => "🔄 Every 1h",
+            120  => "🔄 Every 2h",
+            MainWindow.DailyIntervalMinutes => "📅 Daily",
+            _    => "One-time"
         };
 
-        public string TimeWindowDisplay => RepeatIntervalMinutes > 0 &&
-                                           !string.IsNullOrWhiteSpace(StartTime) &&
-                                           !string.IsNullOrWhiteSpace(EndTime)
-            ? $"{StartTime} – {EndTime}"
-            : "—";
+        public string TimeWindowDisplay => RepeatIntervalMinutes == MainWindow.DailyIntervalMinutes
+            ? (!string.IsNullOrWhiteSpace(StartTime) ? $"Every day @ {StartTime}" : $"Every day @ {DueAt:h:mm tt}")
+            : (RepeatIntervalMinutes > 0 &&
+               !string.IsNullOrWhiteSpace(StartTime) &&
+               !string.IsNullOrWhiteSpace(EndTime)
+                ? $"{StartTime} – {EndTime}"
+                : "—");
 
         public string NextDueDisplay => DueAt.ToString("dd MMM yyyy, hh:mm tt");
 
