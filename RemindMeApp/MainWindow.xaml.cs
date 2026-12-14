@@ -25,6 +25,7 @@ namespace RemindMeApp
         private readonly DispatcherTimer _scheduler;
 
         private bool _allowExit;
+        private string _savedPersonName = string.Empty;
 
         public const int DailyIntervalMinutes = 1440;
 
@@ -80,6 +81,10 @@ namespace RemindMeApp
 
             // Closing the window hides the app instead.
             Closing += MainWindow_Closing;
+
+            // Load saved name into the field so the user doesn't have to retype it
+            _savedPersonName = _database.GetSavedPersonName()?.Trim() ?? string.Empty;
+            PersonNameBox.Text = _savedPersonName;
 
             // Load saved tasks and start the scheduler.
             LoadTasks();
@@ -512,6 +517,8 @@ namespace RemindMeApp
             try
             {
                 _database.SaveTask(task);
+                _savedPersonName = personName;
+                _database.SavePersonName(_savedPersonName);
                 LoadTasks();
                 ClearForm();
 
@@ -558,7 +565,7 @@ namespace RemindMeApp
         {
             TaskTitleBox.Clear();
             TaskDescriptionBox.Clear();
-            PersonNameBox.Clear();
+            PersonNameBox.Text = _savedPersonName;
             TaskDatePicker.SelectedDate = DateTime.Today;
             RepeatIntervalComboBox.SelectedIndex = 0;
             SetTimePicker(StartHourBox, StartMinuteBox, StartAmPmBox, 9, 0);

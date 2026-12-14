@@ -52,6 +52,15 @@ namespace RemindMeApp
             AddColumnIfNotExists(connection, "Tasks", "StartTime", "TEXT");
             AddColumnIfNotExists(connection, "Tasks", "EndTime", "TEXT");
             AddColumnIfNotExists(connection, "Tasks", "PersonName", "TEXT");
+
+            using var settingsCmd = connection.CreateCommand();
+            settingsCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS Settings
+                (
+                    Key TEXT PRIMARY KEY,
+                    Value TEXT
+                );";
+            settingsCmd.ExecuteNonQuery();
         }
 
         private static void AddColumnIfNotExists(SqliteConnection connection, string table, string column, string columnDef)
@@ -77,6 +86,43 @@ namespace RemindMeApp
                 alterCmd.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {columnDef};";
                 alterCmd.ExecuteNonQuery();
             }
+        }
+
+        public string? GetSavedPersonName()
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Value FROM Settings WHERE Key = 'PersonName' LIMIT 1;";
+            object? result = command.ExecuteScalar();
+            if (result != null)
+            {
+                return result == DBNull.Value ? string.Empty : result.ToString();
+            }
+
+            // Fallback for databases created before Settings existed
+            using var fallbackCmd = connection.CreateCommand();
+            fallbackCmd.CommandText = @"
+                SELECT PersonName FROM Tasks
+                WHERE PersonName IS NOT NULL AND TRIM(PersonName) != ''
+                ORDER BY Id DESC
+                LIMIT 1;";
+            return fallbackCmd.ExecuteScalar()?.ToString();
+        }
+
+        public void SavePersonName(string? personName)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = @"
+                INSERT INTO Settings (Key, Value)
+                VALUES ('PersonName', $value)
+                ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
+            command.Parameters.AddWithValue("$value", personName?.Trim() ?? string.Empty);
+            command.ExecuteNonQuery();
         }
 
         public int SaveTask(ReminderTask task)
