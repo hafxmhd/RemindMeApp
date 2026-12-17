@@ -1,10 +1,16 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Resources;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ComboBox = System.Windows.Controls.ComboBox;
 using ComboBoxItem = System.Windows.Controls.ComboBoxItem;
@@ -23,8 +29,12 @@ namespace RemindMeApp
 
         private readonly Forms.NotifyIcon _trayIcon;
         private readonly DispatcherTimer _scheduler;
+        private readonly DispatcherTimer _characterPreviewTimer;
 
         private bool _allowExit;
+        private string _savedPersonName = string.Empty;
+        private string _selectedCharacterSource = CharacterMediaHelper.DefaultCharacterSource;
+        private readonly List<CharacterOption> _characters = new();
 
         public const int DailyIntervalMinutes = 1440;
 
@@ -81,6 +91,13 @@ namespace RemindMeApp
             // Closing the window hides the app instead.
             Closing += MainWindow_Closing;
 
+            // Load saved name into the field so the user doesn't have to retype it
+            _savedPersonName = _database.GetSavedPersonName()?.Trim() ?? string.Empty;
+            PersonNameBox.Text = _savedPersonName;
+
+            // Load built-in + custom animated characters and restore selection
+            LoadCharacters();
+
             // Load saved tasks and start the scheduler.
             LoadTasks();
 
@@ -91,6 +108,12 @@ namespace RemindMeApp
 
             _scheduler.Tick += Scheduler_Tick;
             _scheduler.Start();
+
+            _characterPreviewTimer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromMilliseconds(33)
+            };
+            _characterPreviewTimer.Tick += CharacterPreviewTimer_Tick;
         }
 
         // ── Time picker helpers ────────────────────────────────────────────────
@@ -512,6 +535,8 @@ namespace RemindMeApp
             try
             {
                 _database.SaveTask(task);
+                _savedPersonName = personName;
+                _database.SavePersonName(_savedPersonName);
                 LoadTasks();
                 ClearForm();
 
@@ -558,7 +583,7 @@ namespace RemindMeApp
         {
             TaskTitleBox.Clear();
             TaskDescriptionBox.Clear();
-            PersonNameBox.Clear();
+            PersonNameBox.Text = _savedPersonName;
             TaskDatePicker.SelectedDate = DateTime.Today;
             RepeatIntervalComboBox.SelectedIndex = 0;
             SetTimePicker(StartHourBox, StartMinuteBox, StartAmPmBox, 9, 0);
@@ -618,7 +643,8 @@ namespace RemindMeApp
                             task,
                             MarkTaskDone,
                             SnoozeTask,
-                            DismissTask);
+                            DismissTask,
+                            _selectedCharacterSource);
 
                         reminder.Show();
                     }
@@ -766,6 +792,286 @@ namespace RemindMeApp
             }
         }
 
+        // ── Animated Character Selection (Tab 2) ───────────────────────────────
+
+        private static string GetCustomCharactersFolder()
+        {
+            string folder = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "RemindMeApp",
+                "Characters");
+            Directory.CreateDirectory(folder);
+            return folder;
+        }
+
+        private void LoadCharacters()
+        {
+            _characters.Clear();
+            string? savedSource = _database.GetSelectedCharacter();
+            var allowedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif"
+            };
+
+            // 1. Discover built-in Assets\ character images/GIFs embedded as WPF resources
+            var builtInUris = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var asm = Assembly.GetExecutingAssembly();
+            string resourceName = asm.GetName().Name + ".g.resources";
+            using (Stream? resStream = asm.GetManifestResourceStream(resourceName))
+            {
+                if (resStream != null)
+                {
+                    using var reader = new ResourceReader(resStream);
+                    foreach (DictionaryEntry entry in reader)
+                    {
+                        if (entry.Key is not string key) continue;
+                        if (!key.StartsWith("assets/", StringComparison.OrdinalIgnoreCase)) continue;
+
+                        string ext = Path.GetExtension(key);
+                        if (!allowedExtensions.Contains(ext)) continue;
+
+                        string packUri = $"pack://application:,,,/{key}";
+                        builtInUris.Add(packUri);
+                    }
+                }
+            }
+
+            if (builtInUris.Count == 0)
+            {
+                builtInUris.Add(CharacterMediaHelper.DefaultCharacterSource);
+            }
+
+            foreach (string packUri in builtInUris.OrderBy(u => u, StringComparer.OrdinalIgnoreCase))
+            {
+                string fileName = Path.GetFileNameWithoutExtension(packUri);
+                string displayName = string.Equals(fileName, "friend", StringComparison.OrdinalIgnoreCase)
+                    ? "Mohanlal"
+                    : CultureInfo.CurrentCulture.TextInfo.ToTitleCase(fileName.Replace('-', ' ').Replace('_', ' '));
+
+                _characters.Add(CreateCharacterOption(displayName, packUri, isCustom: false));
+            }
+
+            // 2. Discover user-added custom character images/GIFs stored in LocalAppData
+            string customFolder = GetCustomCharactersFolder();
+            foreach (string filePath in Directory.GetFiles(customFolder).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+            {
+                if (!allowedExtensions.Contains(Path.GetExtension(filePath))) continue;
+
+                _characters.Add(CreateCharacterOption(
+                    Path.GetFileNameWithoutExtension(filePath),
+                    filePath,
+                    isCustom: true));
+            }
+
+            // Resolve active selection (default to first built-in character if saved file no longer exists)
+            CharacterOption? match = !string.IsNullOrWhiteSpace(savedSource)
+                ? _characters.FirstOrDefault(c => string.Equals(c.Source, savedSource, StringComparison.OrdinalIgnoreCase))
+                : null;
+            match ??= _characters.FirstOrDefault();
+
+            _selectedCharacterSource = match?.Source ?? CharacterMediaHelper.DefaultCharacterSource;
+            RefreshCharacterGallery();
+            UpdateCharacterPreviewAnimationState();
+        }
+
+        private static CharacterOption CreateCharacterOption(string displayName, string source, bool isCustom)
+        {
+            var mediaData = CharacterMediaHelper.Load(source);
+            return new CharacterOption
+            {
+                DisplayName = displayName,
+                Source = source,
+                IsCustom = isCustom,
+                MediaData = mediaData,
+                PreviewImage = mediaData.FirstFrame
+            };
+        }
+
+        private void MainTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!ReferenceEquals(e.OriginalSource, MainTabControl)) return;
+            UpdateCharacterPreviewAnimationState();
+        }
+
+        private void UpdateCharacterPreviewAnimationState()
+        {
+            if (_characterPreviewTimer == null || MainTabControl == null || CharacterTab == null) return;
+
+            bool shouldAnimate = IsVisible &&
+                                 ReferenceEquals(MainTabControl.SelectedItem, CharacterTab) &&
+                                 _characters.Any(c => c.MediaData?.IsAnimated == true);
+
+            if (shouldAnimate)
+            {
+                if (!_characterPreviewTimer.IsEnabled)
+                {
+                    DateTime now = DateTime.UtcNow;
+                    foreach (var c in _characters)
+                    {
+                        c.NextFrameAtUtc = now;
+                    }
+                    _characterPreviewTimer.Start();
+                }
+            }
+            else
+            {
+                _characterPreviewTimer.Stop();
+            }
+        }
+
+        private void CharacterPreviewTimer_Tick(object? sender, EventArgs e)
+        {
+            DateTime now = DateTime.UtcNow;
+            foreach (var c in _characters)
+            {
+                var media = c.MediaData;
+                if (media == null || !media.IsAnimated) continue;
+                if (now < c.NextFrameAtUtc) continue;
+
+                c.CurrentFrameIndex = (c.CurrentFrameIndex + 1) % media.Frames.Count;
+                c.PreviewImage = media.Frames[c.CurrentFrameIndex];
+                c.NextFrameAtUtc = now.AddMilliseconds(media.DelaysMs[c.CurrentFrameIndex]);
+            }
+        }
+
+        private void RefreshCharacterGallery()
+        {
+            foreach (var c in _characters)
+            {
+                c.IsSelected = string.Equals(c.Source, _selectedCharacterSource, StringComparison.OrdinalIgnoreCase);
+            }
+
+            CharactersItemsControl.ItemsSource = null;
+            CharactersItemsControl.ItemsSource = _characters;
+        }
+
+        private void SelectCharacter(string source)
+        {
+            _selectedCharacterSource = source;
+            _database.SaveSelectedCharacter(source);
+            RefreshCharacterGallery();
+        }
+
+        private void CharacterCard_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (sender is FrameworkElement element && element.Tag is CharacterOption option)
+            {
+                SelectCharacter(option.Source);
+            }
+        }
+
+        private void AddCustomCharacterButton_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Select Character Image or Animated GIF",
+                Filter = "Images & GIFs (*.png;*.gif;*.jpg;*.jpeg;*.bmp;*.webp)|*.png;*.gif;*.jpg;*.jpeg;*.bmp;*.webp|Animated GIF (*.gif)|*.gif|PNG Images (*.png)|*.png"
+            };
+
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            try
+            {
+                string customFolder = GetCustomCharactersFolder();
+                string fileName = Path.GetFileName(dialog.FileName);
+                string destPath = Path.Combine(customFolder, fileName);
+
+                // Avoid overwriting an existing different custom image by adding a suffix if needed
+                if (File.Exists(destPath))
+                {
+                    string stem = Path.GetFileNameWithoutExtension(fileName);
+                    string ext = Path.GetExtension(fileName);
+                    int index = 2;
+                    while (File.Exists(destPath))
+                    {
+                        destPath = Path.Combine(customFolder, $"{stem}_{index}{ext}");
+                        index++;
+                    }
+                }
+
+                File.Copy(dialog.FileName, destPath);
+                _database.SaveSelectedCharacter(destPath);
+                LoadCharacters();
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show(
+                    this,
+                    $"Could not load image: {ex.Message}",
+                    "Error",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+            }
+        }
+
+        private void RemoveCharacterButton_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+
+            if (sender is not Button btn || btn.Tag is not string source)
+                return;
+
+            string characterName = _characters
+                .FirstOrDefault(c => string.Equals(c.Source, source, StringComparison.OrdinalIgnoreCase))
+                ?.DisplayName ?? Path.GetFileNameWithoutExtension(source);
+
+            var result = System.Windows.MessageBox.Show(
+                this,
+                $"Are you sure you want to delete \"{characterName}\"?",
+                "Delete Character",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (result != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                if (File.Exists(source))
+                {
+                    File.Delete(source);
+                }
+            }
+            catch
+            {
+                // Ignore file deletion lock errors and still refresh list.
+            }
+
+            if (string.Equals(_selectedCharacterSource, source, StringComparison.OrdinalIgnoreCase))
+            {
+                _database.SaveSelectedCharacter(CharacterMediaHelper.DefaultCharacterSource);
+            }
+
+            LoadCharacters();
+        }
+
+        private void PreviewCharacterButton_Click(object sender, RoutedEventArgs e)
+        {
+            string previewName = string.IsNullOrWhiteSpace(PersonNameBox.Text)
+                ? _savedPersonName
+                : PersonNameBox.Text.Trim();
+
+            var previewTask = new ReminderTask
+            {
+                Id = -1,
+                Title = "Hey! This is how your reminder looks.",
+                Description = "Slide-in preview from bottom-left corner",
+                PersonName = string.IsNullOrWhiteSpace(previewName) ? null : previewName,
+                DueAt = DateTime.Now,
+                RepeatIntervalMinutes = 0
+            };
+
+            var preview = new ReminderWindow(
+                previewTask,
+                _ => { },
+                _ => { },
+                _ => { },
+                _selectedCharacterSource);
+
+            preview.Show();
+        }
+
         // ── Window management ──────────────────────────────────────────────────
 
         // Clicking X hides the window without exiting the app.
@@ -775,6 +1081,7 @@ namespace RemindMeApp
             {
                 e.Cancel = true;
                 Hide();
+                UpdateCharacterPreviewAnimationState();
             }
         }
 
@@ -786,6 +1093,7 @@ namespace RemindMeApp
                 WindowState = WindowState.Normal;
 
             Activate();
+            UpdateCharacterPreviewAnimationState();
         }
 
         private void ExitApplication()
@@ -793,6 +1101,7 @@ namespace RemindMeApp
             _allowExit = true;
 
             _scheduler.Stop();
+            _characterPreviewTimer.Stop();
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
 
@@ -858,5 +1167,47 @@ namespace RemindMeApp
         public Visibility DescriptionVisibility => string.IsNullOrWhiteSpace(Description)
             ? Visibility.Collapsed
             : Visibility.Visible;
+    }
+
+    public class CharacterOption : INotifyPropertyChanged
+    {
+        private BitmapSource? _previewImage;
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        public string DisplayName { get; set; } = string.Empty;
+
+        public string Source { get; set; } = string.Empty;
+
+        public bool IsCustom { get; set; }
+
+        public bool IsSelected { get; set; }
+
+        public AnimatedCharacterData? MediaData { get; set; }
+
+        public int CurrentFrameIndex { get; set; }
+
+        public DateTime NextFrameAtUtc { get; set; }
+
+        public BitmapSource? PreviewImage
+        {
+            get => _previewImage;
+            set
+            {
+                if (!ReferenceEquals(_previewImage, value))
+                {
+                    _previewImage = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(PreviewImage)));
+                }
+            }
+        }
+
+        public string CardBackground => IsSelected ? "#1A2238" : "#0F172A";
+
+        public string CardBorderBrush => IsSelected ? "#6366F1" : "#26334D";
+
+        public Visibility SelectedVisibility => IsSelected ? Visibility.Visible : Visibility.Collapsed;
+
+        public Visibility CustomVisibility => IsCustom ? Visibility.Visible : Visibility.Collapsed;
     }
 }

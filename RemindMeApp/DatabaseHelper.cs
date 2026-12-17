@@ -52,6 +52,15 @@ namespace RemindMeApp
             AddColumnIfNotExists(connection, "Tasks", "StartTime", "TEXT");
             AddColumnIfNotExists(connection, "Tasks", "EndTime", "TEXT");
             AddColumnIfNotExists(connection, "Tasks", "PersonName", "TEXT");
+
+            using var settingsCmd = connection.CreateCommand();
+            settingsCmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS Settings
+                (
+                    Key TEXT PRIMARY KEY,
+                    Value TEXT
+                );";
+            settingsCmd.ExecuteNonQuery();
         }
 
         private static void AddColumnIfNotExists(SqliteConnection connection, string table, string column, string columnDef)
@@ -77,6 +86,69 @@ namespace RemindMeApp
                 alterCmd.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {columnDef};";
                 alterCmd.ExecuteNonQuery();
             }
+        }
+
+        public string? GetSetting(string key)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Value FROM Settings WHERE Key = $key LIMIT 1;";
+            command.Parameters.AddWithValue("$key", key);
+            object? result = command.ExecuteScalar();
+            if (result == null) return null;
+            return result == DBNull.Value ? string.Empty : result.ToString();
+        }
+
+        public void SaveSetting(string key, string? value)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = @"
+                INSERT INTO Settings (Key, Value)
+                VALUES ($key, $value)
+                ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
+            command.Parameters.AddWithValue("$key", key);
+            command.Parameters.AddWithValue("$value", value ?? string.Empty);
+            command.ExecuteNonQuery();
+        }
+
+        public string? GetSavedPersonName()
+        {
+            string? saved = GetSetting("PersonName");
+            if (saved != null)
+            {
+                return saved;
+            }
+
+            // Fallback for databases created before Settings existed
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+            using var fallbackCmd = connection.CreateCommand();
+            fallbackCmd.CommandText = @"
+                SELECT PersonName FROM Tasks
+                WHERE PersonName IS NOT NULL AND TRIM(PersonName) != ''
+                ORDER BY Id DESC
+                LIMIT 1;";
+            return fallbackCmd.ExecuteScalar()?.ToString();
+        }
+
+        public void SavePersonName(string? personName)
+        {
+            SaveSetting("PersonName", personName?.Trim() ?? string.Empty);
+        }
+
+        public string? GetSelectedCharacter()
+        {
+            return GetSetting("SelectedCharacter");
+        }
+
+        public void SaveSelectedCharacter(string source)
+        {
+            SaveSetting("SelectedCharacter", source);
         }
 
         public int SaveTask(ReminderTask task)
