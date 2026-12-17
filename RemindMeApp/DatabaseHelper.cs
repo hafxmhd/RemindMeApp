@@ -88,20 +88,45 @@ namespace RemindMeApp
             }
         }
 
-        public string? GetSavedPersonName()
+        public string? GetSetting(string key)
         {
             using var connection = new SqliteConnection(_connectionString);
             connection.Open();
 
             using var command = connection.CreateCommand();
-            command.CommandText = "SELECT Value FROM Settings WHERE Key = 'PersonName' LIMIT 1;";
+            command.CommandText = "SELECT Value FROM Settings WHERE Key = $key LIMIT 1;";
+            command.Parameters.AddWithValue("$key", key);
             object? result = command.ExecuteScalar();
-            if (result != null)
+            if (result == null) return null;
+            return result == DBNull.Value ? string.Empty : result.ToString();
+        }
+
+        public void SaveSetting(string key, string? value)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
+
+            using var command = connection.CreateCommand();
+            command.CommandText = @"
+                INSERT INTO Settings (Key, Value)
+                VALUES ($key, $value)
+                ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
+            command.Parameters.AddWithValue("$key", key);
+            command.Parameters.AddWithValue("$value", value ?? string.Empty);
+            command.ExecuteNonQuery();
+        }
+
+        public string? GetSavedPersonName()
+        {
+            string? saved = GetSetting("PersonName");
+            if (saved != null)
             {
-                return result == DBNull.Value ? string.Empty : result.ToString();
+                return saved;
             }
 
             // Fallback for databases created before Settings existed
+            using var connection = new SqliteConnection(_connectionString);
+            connection.Open();
             using var fallbackCmd = connection.CreateCommand();
             fallbackCmd.CommandText = @"
                 SELECT PersonName FROM Tasks
@@ -113,16 +138,17 @@ namespace RemindMeApp
 
         public void SavePersonName(string? personName)
         {
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
+            SaveSetting("PersonName", personName?.Trim() ?? string.Empty);
+        }
 
-            using var command = connection.CreateCommand();
-            command.CommandText = @"
-                INSERT INTO Settings (Key, Value)
-                VALUES ('PersonName', $value)
-                ON CONFLICT(Key) DO UPDATE SET Value = excluded.Value;";
-            command.Parameters.AddWithValue("$value", personName?.Trim() ?? string.Empty);
-            command.ExecuteNonQuery();
+        public string? GetSelectedCharacter()
+        {
+            return GetSetting("SelectedCharacter");
+        }
+
+        public void SaveSelectedCharacter(string source)
+        {
+            SaveSetting("SelectedCharacter", source);
         }
 
         public int SaveTask(ReminderTask task)
